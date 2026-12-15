@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evidenca dela</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --accent: #eab308;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 450px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .stats {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      border: 1px solid #333;
+    }
+    .stat-box h3 { margin: 0; font-size: 0.85rem; color: var(--muted); }
+    .stat-box p { margin: 4px 0 0; font-size: 1.4rem; font-weight: bold; color: var(--accent); }
+    
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .day-name { font-size: 0.8rem; color: var(--muted); padding-bottom: 6px; }
+    .day {
+      background: var(--card);
+      aspect-ratio: 1;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      border: 1px solid #2a2a2a;
+      font-size: 1rem;
+      user-select: none;
+    }
+    .day:active { transform: scale(0.95); }
+    .day:hover { border-color: var(--accent); }
+    .day.has-work {
+      background: rgba(234, 179, 8, 0.15);
+      border-color: var(--accent);
+      font-weight: bold;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      margin-top: 4px;
+    }
+
+    .nav-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid #333;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    #status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 16px;
+    }
+
+    /* Pojavno okno (Modal) ob kliku na dan */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 100;
+    }
+    @media (min-width: 500px) {
+      .modal-overlay { align-items: center; }
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      width: 100%;
+      max-width: 420px;
+      border-radius: 16px 16px 0 0;
+      padding: 20px;
+      border: 1px solid #333;
+      box-sizing: border-box;
+    }
+    @media (min-width: 500px) {
+      .modal { border-radius: 16px; }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      padding: 0 6px;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .service-btn {
+      background: #2a2a2a;
+      color: var(--text);
+      border: 1px solid #444;
+      padding: 14px 10px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-weight: 600;
+      text-align: center;
+    }
+    .service-btn:active { transform: scale(0.97); }
+    .service-btn.primary {
+      background: var(--accent);
+      color: #000;
+      border: none;
+    }
+    .service-btn span {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: normal;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    ul {
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 8px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <button class="nav-btn" onclick="spremeniMesec(-1)">&#8592;</button>
+    <h2 id="mesecNaslov" style="margin:0;">Mesec</h2>
+    <button class="nav-btn" onclick="spremeniMesec(1)">&#8594;</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box">
+      <h3>Mesečni zaslužek</h3>
+      <p id="skupajZnesek">0 €</p>
+    </div>
+    <div class="stat-box" style="text-align: right;">
+      <h3>Št. vnosov</h3>
+      <p id="skupajStevilo">0</p>
+    </div>
+  </div>
+
+  <div class="calendar-grid" id="koledar"></div>
+  <div id="status">Nalagam podatke...</div>
+</div>
+
+<!-- Pojavno okno za izbiro storitve -->
+<div class="modal-overlay" id="modalOverlay" onclick="zapriModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div style="font-size: 1.1rem; font-weight: bold;">
+        Datum: <span id="izbranDatumTekst" style="color: var(--accent);"></span>
+      </div>
+      <button class="close-btn" onclick="zapriModal()">&times;</button>
+    </div>
+
+    <div style="font-size: 0.85rem; color: var(--muted);">Opravljeno ta dan:</div>
+    <ul id="seznamDneva"></ul>
+
+    <div style="font-size: 0.85rem; color: var(--muted); margin-top: 14px;">Dodaj storitev:</div>
+    <div class="btn-group">
+      <button class="service-btn primary" onclick="dodajDelo('Luči (polimerizacija)', 50)">
+        Luči (polimer.)
+        <span>50 €</span>
+      </button>
+      <button class="service-btn primary" onclick="dodajDelo('Luči + PPF', 100)">
+        Luči + PPF
+        <span>100 €</span>
+      </button>
+      <button class="service-btn" onclick="dodajDelo('Notranjost', 80)">
+        Notranjost
+        <span>80 €</span>
+      </button>
+      <button class="service-btn" onclick="dodajDelo('Poliranje', 180)">
+        Poliranje
+        <span>180 €</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxINCFsAzmGlCTkeNoewYny7n6k8m6oBjZNHqNysWdfcGsebSzskJqUToPN8RvJvufK/exec";
+
+  let trenutniDatum = new Date();
+  let izbranDatumStr = "";
+  let vsiVnosi = [];
+
+  const imenaMesecev = ["Januar", "Februar", "Marec", "April", "Maj", "Junij", "Julij", "Avgust", "September", "Oktober", "November", "December"];
+  const dneviVTednu = ["Po", "To", "Sr", "Če", "Pe", "So", "Ne"];
+
+  async function naloziPodatke() {
+    document.getElementById("status").innerText = "Osvežujem iz Google Sheets...";
+    try {
+      const res = await fetch(SCRIPT_URL);
+      vsiVnosi = await res.json();
+      document.getElementById("status").innerText = "Sinhronizirano.";
+      narisiKoledar();
+    } catch (err) {
+      document.getElementById("status").innerText = "Napaka pri povezavi. Preveri nastavitve uvedbe.";
+      console.error(err);
+    }
+  }
+
+  function odpriModal(datumStr) {
+    izbranDatumStr = datumStr;
+    document.getElementById("izbranDatumTekst").innerText = datumStr;
+    
+    const seznam = document.getElementById("seznamDneva");
+    seznam.innerHTML = "";
+    const vnosiDneva = vsiVnosi.filter(v => v.datum === datumStr);
+    
+    if (vnosiDneva.length === 0) {
+      seznam.innerHTML = "<li>Še nič vnesenega.</li>";
+    } else {
+      vnosiDneva.forEach(v => {
+        const li = document.createElement("li");
+        li.innerText = `${v.storitev} — ${v.znesek} €`;
+        seznam.appendChild(li);
+      });
+    }
+
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+
+  function zapriModal() {
+    document.getElementById("modalOverlay").classList.remove("open");
+  }
+
+  async function dodajDelo(storitev, znesek) {
+    zapriModal();
+    vsiVnosi.push({ datum: izbranDatumStr, storitev: storitev, znesek: znesek });
+    narisiKoledar();
+    document.getElementById("status").innerText = "Shranjujem v tabelo...";
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          datum: izbranDatumStr,
+          storitev: storitev,
+          znesek: znesek
+        })
+      });
+      document.getElementById("status").innerText = "Shranjeno!";
+    } catch (err) {
+      document.getElementById("status").innerText = "Napaka pri shranjevanju!";
+      console.error(err);
+    }
+  }
+
+  function spremeniMesec(smer) {
+    trenutniDatum.setMonth(trenutniDatum.getMonth() + smer);
+    narisiKoledar();
+  }
+
+  function narisiKoledar() {
+    const koledarEl = document.getElementById("koledar");
+    koledarEl.innerHTML = "";
+
+    const leto = trenutniDatum.getFullYear();
+    const mesec = trenutniDatum.getMonth();
+    document.getElementById("mesecNaslov").innerText = `${imenaMesecev[mesec]} ${leto}`;
+
+    dneviVTednu.forEach(dan => {
+      const el = document.createElement("div");
+      el.className = "day-name";
+      el.innerText = dan;
+      koledarEl.appendChild(el);
+    });
+
+    let prviDan = new Date(leto, mesec, 1).getDay();
+    prviDan = prviDan === 0 ? 6 : prviDan - 1;
+    const steviloDni = new Date(leto, mesec + 1, 0).getDate();
+
+    for (let i = 0; i < prviDan; i++) {
+      koledarEl.appendChild(document.createElement("div"));
+    }
+
+    let mesecniZnesek = 0;
+    let mesecnoStevilo = 0;
+    const mesecPrefix = `${leto}-${String(mesec + 1).padStart(2, '0')}`;
+    
+    vsiVnosi.forEach(v => {
+      if (v.datum.startsWith(mesecPrefix)) {
+        mesecniZnesek += v.znesek;
+        mesecnoStevilo++;
+      }
+    });
+    document.getElementById("skupajZnesek").innerText = `${mesecniZnesek} €`;
+    document.getElementById("skupajStevilo").innerText = mesecnoStevilo;
+
+    for (let d = 1; d <= steviloDni; d++) {
+      const datumStr = `${mesecPrefix}-${String(d).padStart(2, '0')}`;
+      const el = document.createElement("div");
+      el.className = "day";
+      el.innerText = d;
+
+      if (vsiVnosi.some(v => v.datum === datumStr)) {
+        el.classList.add("has-work");
+        const pika = document.createElement("div");
+        pika.className = "dot";
+        el.appendChild(pika);
+      }
+
+      el.onclick = () => odpriModal(datumStr);
+
+      koledarEl.appendChild(el);
+    }
+  }
+
+  narisiKoledar();
+  naloziPodatke();
+</script>
+</body>
+</html>
